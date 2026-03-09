@@ -321,7 +321,6 @@ https://github.com/Pixazo/pixazo-mcp-sdk/issues
 Pixazo Support
 
 support@pixazo.ai
-
 ---
 
 # Development
