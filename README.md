@@ -320,7 +320,7 @@ https://github.com/Pixazo/pixazo-mcp-sdk/issues
 
 Pixazo Support
 
-https://pixazo.ai/support
+support@pixazo.ai
 
 ---
 
