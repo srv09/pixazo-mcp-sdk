@@ -1,0 +1,46 @@
+{
+  "name": "pixazo-mcp-sdk",
+  "version": "1.1.0",
+  "description": "MCP server for Pixazo AI media generation API - images, videos, music, 3D models, and more",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "pixazo-mcp-sdk": "dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsc --watch",
+    "setup": "node setup.js"
+  },
+  "keywords": [
+    "mcp",
+    "pixazo",
+    "ai",
+    "image-generation",
+    "video-generation",
+    "music-generation",
+    "claude",
+    "anthropic",
+    "model-context-protocol"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.1",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.3",
+    "typescript": "^5.8.3"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "files": [
+    "dist",
+    "manifest.json",
+    "icon.png",
+    "README.md",
+    "LICENSE"
+  ]
+}

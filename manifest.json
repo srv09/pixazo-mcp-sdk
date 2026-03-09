@@ -1,0 +1,38 @@
+{
+  "manifest_version": "0.2",
+  "name": "pixazo-mcp-sdk",
+  "version": "1.1.0",
+  "description": "Generate images, videos, music, 3D models, speech, and more using 127 AI models through the Pixazo API.",
+  "author": {
+    "name": "Pixazo AI"
+  },
+  "homepage": "https://github.com/Pixazo/pixazo-mcp-sdk",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Pixazo/pixazo-mcp-sdk"
+  },
+  "keywords": [
+    "mcp",
+    "pixazo",
+    "ai",
+    "image-generation",
+    "video-generation",
+    "text-to-speech",
+    "3d-model",
+    "ai-tools"
+  ],
+  "server": {
+    "type": "node",
+    "entry_point": "dist/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/dist/index.js"
+      ],
+      "env": {
+        "PIXAZO_API_KEY": "${PIXAZO_API_KEY}"
+      }
+    }
+  },
+  "license": "MIT"
+}
