@@ -35,7 +35,7 @@ export class PixazoClient {
     };
   }
 
-  async post(path: string, body: Record<string, unknown>): Promise<unknown> {
+  async post(path: string, body: Record<string, unknown>, retries = 3): Promise<unknown> {
     const url = path.startsWith("http") ? path : `${BASE_URL}${path}`;
     const res = await fetch(url, {
       method: "POST",
@@ -43,6 +43,14 @@ export class PixazoClient {
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(30000),
     });
+
+    // Retry on rate limit with exponential backoff
+    if (res.status === 429 && retries > 0) {
+      const retryAfter = res.headers.get("Retry-After");
+      const waitMs = retryAfter ? parseInt(retryAfter) * 1000 : 2000 * (4 - retries);
+      await sleep(waitMs);
+      return this.post(path, body, retries - 1);
+    }
 
     if (!res.ok) {
       const text = await res.text();
@@ -177,12 +185,25 @@ export function extractResultUrl(
 
   for (const field of allFields) {
     const val = getNestedValue(obj, field);
+    // Handle string URLs directly
     if (val && typeof val === "string" && val.startsWith("http")) {
       return val;
     }
+    // Handle arrays of URLs (e.g. audio_urls: ["https://..."])
+    if (Array.isArray(val) && val.length > 0) {
+      const first = val[0];
+      if (typeof first === "string" && first.startsWith("http")) {
+        return first;
+      }
+      // Array of objects with a url field (e.g. images: [{url: "..."}])
+      if (first && typeof first === "object" && "url" in (first as object)) {
+        const url = (first as Record<string, unknown>).url;
+        if (typeof url === "string" && url.startsWith("http")) return url;
+      }
+    }
   }
 
-  // Try to find any URL in the top-level values
+  // Try to find any media URL in the top-level values
   for (const value of Object.values(obj)) {
     if (typeof value === "string" && value.startsWith("http") && (
       value.includes(".mp4") || value.includes(".mp3") || value.includes(".wav") ||

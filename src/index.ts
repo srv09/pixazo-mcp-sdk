@@ -95,19 +95,24 @@ server.tool(
       .string()
       .optional()
       .describe("Source image URL (for image-to-image models like flux-2-pro-i2i, flux-fill-dev)"),
+    aspect_ratio: z
+      .string()
+      .optional()
+      .describe("Aspect ratio of the output image (e.g. 16:9, 1:1, 9:16, 4:3). Supported by most models."),
     style: z
       .string()
       .optional()
       .describe("Style type for Ideogram (GENERAL, REALISTIC, DESIGN, RENDER_3D, ANIME)"),
   },
   { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
-  async ({ prompt, model: modelId, image_url, style }) => {
+  async ({ prompt, model: modelId, image_url, aspect_ratio, style }) => {
     const client = getClient();
     const model = findModel(IMAGE_MODELS, modelId);
 
     // Build request body based on model type
     const body: Record<string, unknown> = { prompt };
     if (image_url) body.image_url = image_url;
+    if (aspect_ratio) body.aspect_ratio = aspect_ratio;
 
     // Special body format for Ideogram
     if (modelId.startsWith("ideogram")) {
@@ -333,35 +338,6 @@ server.tool(
     if (duration !== undefined) body.duration = duration;
     if (bpm !== undefined) body.bpm = bpm;
     if (instrumental) body.instrumental = true;
-
-    // ACE Step can be sync or async
-    if (modelId === "ace-step") {
-      let result = (await client.post(model.submitPath, body)) as Record<string, unknown>;
-
-      if (result.task_id && result.status !== "success") {
-        const maxAttempts = 60;
-        for (let i = 0; i < maxAttempts; i++) {
-          await new Promise((r) => setTimeout(r, 5000));
-          result = (await client.post("/ace-step/v1/status", {
-            task_id: result.task_id,
-          })) as Record<string, unknown>;
-          if (result.status === "success" || result.status === "succeeded") break;
-          if (result.status === "failed" || result.status === "error") {
-            throw new Error(`Song generation failed: ${JSON.stringify(result)}`);
-          }
-        }
-      }
-
-      const url = extractResultUrl(result);
-      return {
-        content: [{
-          type: "text" as const,
-          text: url
-            ? `Music generated successfully!\n\n${url}`
-            : `Complete.\n${JSON.stringify(result, null, 2)}`,
-        }],
-      };
-    }
 
     // ElevenLabs uses output_format param
     if (modelId === "elevenlabs-music") {

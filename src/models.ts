@@ -138,6 +138,9 @@ export const IMAGE_MODELS: ModelConfig[] = [
     pollIdField: "request_id",
   },
 
+  // --- SeedDream (Pixazo flagship) ---
+  falAutomate("seedream-4.5", "SeedDream 4.5", "Pixazo default — high quality images", "seedream-4-5-text-to-image", "seedream-4-5-text-to-image"),
+
   // --- fal.ai Automate ---
   falAutomate("auraflow", "AuraFlow v0.3", "AuraFlow image generation", "auraflow-v0-3-512", "auraflow-v0-3"),
   falAutomate("flux-2-pro", "Flux 2 Pro T2I", "Latest Flux generation", "flux-2-pro-text-to-image-799", "flux-2-pro-text-to-image"),
@@ -435,7 +438,7 @@ export const VIDEO_MODELS: ModelConfig[] = [
     statusField: "status",
     successValues: ["succeeded"],
     resultFields: ["content.video_url"],
-    extraParams: { model: "seedance-1-0-lite-i2v-250428" },
+    extraParams: { model: "seedance-1-0-lite-f2v-250428" },
     maxAttempts: 120,
   },
   {
@@ -576,7 +579,9 @@ export const VIDEO_MODELS: ModelConfig[] = [
     name: "WAN I2V (Alibaba)",
     bestFor: "WAN image-to-video via Alibaba",
     submitPath: "/wan-i2v/v1/generateImageToVideoRequest",
-    sync: true,
+    pollPath: "/wan-i2v-polling/v1/getImageToVideoResult",
+    submitIdField: "request_id",
+    pollIdField: "request_id",
     maxAttempts: 120,
   },
 
