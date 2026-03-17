@@ -15,6 +15,13 @@ import {
   ALL_MODELS,
   type ModelConfig,
 } from "./models.js";
+import {
+  mergeVideos,
+  trimVideo,
+  addAudioToVideo,
+  createSlideshow,
+  addTextOverlay,
+} from "./video-editor.js";
 
 const API_KEY = process.env.PIXAZO_API_KEY;
 
@@ -535,6 +542,199 @@ server.tool(
     return {
       content: [{ type: "text" as const, text: output }],
     };
+  }
+);
+
+// ═══════════════════════════════════════════════════════════════
+// VIDEO EDITING — Remotion-style local video composition
+// Requires ffmpeg installed on the system (brew install ffmpeg)
+// Output: ~/Downloads/remotion/
+// ═══════════════════════════════════════════════════════════════
+
+server.tool(
+  "merge_videos",
+  "Merge (concatenate) multiple video URLs into a single video. Supports none, fade, and crossfade transitions between clips. Saves output to ~/Downloads/remotion/.",
+  {
+    video_urls: z
+      .array(z.string())
+      .min(2)
+      .describe("List of video URLs to merge in order (minimum 2)"),
+    transition: z
+      .enum(["none", "fade", "crossfade"])
+      .default("none")
+      .describe("Transition between clips: none (cut), fade (to black), crossfade (dissolve)"),
+    output_name: z
+      .string()
+      .optional()
+      .describe("Output filename (e.g. 'my_video.mp4'). Defaults to merged_<timestamp>.mp4"),
+  },
+  { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  async ({ video_urls, transition, output_name }) => {
+    try {
+      const outPath = await mergeVideos({ videoUrls: video_urls, transition, outputName: output_name });
+      return {
+        content: [{ type: "text" as const, text: `Videos merged successfully!\n\nSaved to: ${outPath}` }],
+      };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      return { content: [{ type: "text" as const, text: `Error: ${msg}` }], isError: true };
+    }
+  }
+);
+
+server.tool(
+  "trim_video",
+  "Trim a video to a specific time range (start → end in seconds). Saves output to ~/Downloads/remotion/.",
+  {
+    video_url: z.string().describe("URL of the video to trim"),
+    start_seconds: z.number().min(0).describe("Start time in seconds"),
+    end_seconds: z.number().min(0).describe("End time in seconds (must be greater than start)"),
+    output_name: z
+      .string()
+      .optional()
+      .describe("Output filename. Defaults to trimmed_<timestamp>.mp4"),
+  },
+  { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  async ({ video_url, start_seconds, end_seconds, output_name }) => {
+    try {
+      const outPath = await trimVideo({ videoUrl: video_url, startSeconds: start_seconds, endSeconds: end_seconds, outputName: output_name });
+      return {
+        content: [{ type: "text" as const, text: `Video trimmed successfully! (${start_seconds}s → ${end_seconds}s)\n\nSaved to: ${outPath}` }],
+      };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      return { content: [{ type: "text" as const, text: `Error: ${msg}` }], isError: true };
+    }
+  }
+);
+
+server.tool(
+  "add_audio_to_video",
+  "Add or replace the audio track of a video with an audio URL. Can replace original audio or mix both together. Saves output to ~/Downloads/remotion/.",
+  {
+    video_url: z.string().describe("URL of the video"),
+    audio_url: z.string().describe("URL of the audio to add (mp3, wav, m4a, etc.)"),
+    replace_audio: z
+      .boolean()
+      .default(true)
+      .describe("true = replace original audio; false = mix new audio with existing"),
+    output_name: z
+      .string()
+      .optional()
+      .describe("Output filename. Defaults to with_audio_<timestamp>.mp4"),
+  },
+  { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  async ({ video_url, audio_url, replace_audio, output_name }) => {
+    try {
+      const outPath = await addAudioToVideo({ videoUrl: video_url, audioUrl: audio_url, replaceAudio: replace_audio, outputName: output_name });
+      return {
+        content: [{ type: "text" as const, text: `Audio added successfully!\n\nSaved to: ${outPath}` }],
+      };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      return { content: [{ type: "text" as const, text: `Error: ${msg}` }], isError: true };
+    }
+  }
+);
+
+server.tool(
+  "create_slideshow",
+  "Create a video slideshow from a list of image URLs. Supports fade/crossfade transitions and optional background audio. Saves output to ~/Downloads/remotion/.",
+  {
+    image_urls: z
+      .array(z.string())
+      .min(1)
+      .describe("List of image URLs for the slideshow (in order)"),
+    slide_duration_seconds: z
+      .number()
+      .min(0.5)
+      .default(3)
+      .describe("How long each image stays on screen (seconds)"),
+    transition: z
+      .enum(["none", "fade", "crossfade"])
+      .default("fade")
+      .describe("Transition effect between slides"),
+    audio_url: z
+      .string()
+      .optional()
+      .describe("Optional background audio URL (mp3, wav, etc.)"),
+    fps: z.number().default(30).describe("Frames per second (default 30)"),
+    output_name: z
+      .string()
+      .optional()
+      .describe("Output filename. Defaults to slideshow_<timestamp>.mp4"),
+  },
+  { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  async ({ image_urls, slide_duration_seconds, transition, audio_url, fps, output_name }) => {
+    try {
+      const outPath = await createSlideshow({
+        imageUrls: image_urls,
+        slideDurationSeconds: slide_duration_seconds,
+        transition,
+        audioUrl: audio_url,
+        fps,
+        outputName: output_name,
+      });
+      return {
+        content: [{ type: "text" as const, text: `Slideshow created! (${image_urls.length} images, ${transition} transition)\n\nSaved to: ${outPath}` }],
+      };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      return { content: [{ type: "text" as const, text: `Error: ${msg}` }], isError: true };
+    }
+  }
+);
+
+server.tool(
+  "add_text_to_video",
+  "Add a text overlay (title, intro, or outro) to a video. Controls position, timing, font size, and colors. Saves output to ~/Downloads/remotion/.",
+  {
+    video_url: z.string().describe("URL of the video"),
+    text: z.string().describe("Text to display on the video"),
+    position: z
+      .enum(["top", "center", "bottom"])
+      .default("center")
+      .describe("Vertical position of the text"),
+    placement: z
+      .enum(["intro", "outro", "full"])
+      .default("intro")
+      .describe("When to show the text: intro (start), outro (end), or full (entire video)"),
+    duration_seconds: z
+      .number()
+      .default(3)
+      .describe("How many seconds to show the text (for intro/outro placement)"),
+    font_size: z.number().default(64).describe("Font size in pixels"),
+    font_color: z.string().default("white").describe("Text color (e.g. white, yellow, #FF0000)"),
+    background_color: z
+      .string()
+      .default("black@0.5")
+      .describe("Text background color with opacity (e.g. black@0.5, black@0.0 for no background)"),
+    output_name: z
+      .string()
+      .optional()
+      .describe("Output filename. Defaults to text_overlay_<timestamp>.mp4"),
+  },
+  { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  async ({ video_url, text, position, placement, duration_seconds, font_size, font_color, background_color, output_name }) => {
+    try {
+      const outPath = await addTextOverlay({
+        videoUrl: video_url,
+        text,
+        position,
+        placement,
+        durationSeconds: duration_seconds,
+        fontSize: font_size,
+        fontColor: font_color,
+        backgroundColor: background_color,
+        outputName: output_name,
+      });
+      return {
+        content: [{ type: "text" as const, text: `Text overlay added! ("${text}" as ${placement})\n\nSaved to: ${outPath}` }],
+      };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      return { content: [{ type: "text" as const, text: `Error: ${msg}` }], isError: true };
+    }
   }
 );
 
